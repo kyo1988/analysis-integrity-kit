@@ -1,5 +1,7 @@
 # analysis-integrity-kit
 
+[![DOI](https://zenodo.org/badge/1317948093.svg)](https://doi.org/10.5281/zenodo.21714101)
+
 Executable checks for analysis defects that run to completion, return plausible
 numbers, and are wrong.
 
@@ -44,4 +46,5 @@ MIT for code (`src/`, `tests/`), see [LICENSE](LICENSE). CC BY 4.0 for prose
 
 ## Citation
 
-See [CITATION.cff](CITATION.cff).
+Concept DOI (all versions): [10.5281/zenodo.21714101](https://doi.org/10.5281/zenodo.21714101).
+Metadata in [CITATION.cff](CITATION.cff); cite a specific version from its own DOI.

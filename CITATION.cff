@@ -9,6 +9,14 @@ authors:
 version: "0.1.0"
 date-released: "2026-07-31"
 license: MIT
+doi: "10.5281/zenodo.21714101"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.21714101"
+    description: "Concept DOI, resolving to the latest version"
+  - type: doi
+    value: "10.5281/zenodo.21714102"
+    description: "Version DOI for v0.1.0"
 repository-code: "https://github.com/kyo1988/analysis-integrity-kit"
 abstract: >-
   Executable checks for analysis defects that run to completion and return
