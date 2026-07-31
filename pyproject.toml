@@ -1,0 +1,38 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "analysis-integrity"
+version = "0.1.0"
+description = "Executable checks for implementation defects that do not stop execution"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Kyoichiro Harada" }]
+keywords = ["assertions", "data-quality", "reproducibility", "research-integrity"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Topic :: Scientific/Engineering",
+]
+dependencies = ["numpy>=1.23"]
+
+[project.optional-dependencies]
+pandas = ["pandas>=1.5"]
+test = ["pytest>=7.0"]
+
+[project.urls]
+Homepage = "https://github.com/kyo1988/analysis-integrity-kit"
+Repository = "https://github.com/kyo1988/analysis-integrity-kit"
+Issues = "https://github.com/kyo1988/analysis-integrity-kit/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/analysis_integrity"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

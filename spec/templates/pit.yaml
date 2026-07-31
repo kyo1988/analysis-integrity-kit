@@ -1,0 +1,40 @@
+# Point-in-time contract. See spec/01-pit-contract.md.
+# Neutral placeholder values only. Replace every field before use.
+
+contract_version: "1"
+declared_on: "2026-01-01"
+declared_by: "analyst"          # a person, not a tool
+dataset: "example_dataset"
+supersedes: null                 # contract_version this replaces, if any
+
+defaults:
+  timezone: "UTC"
+  # Read the value as it was known at the time, not the latest restatement.
+  revision_policy: "as_known"    # as_known | latest
+
+target:
+  name: "target_variable"
+  event_time_column: "event_ts"
+  grain: "entity_id x day"
+
+features:
+  - name: "feature_a"
+    event_time_column: "event_ts"
+    available_time_column: "loaded_ts"
+    # Lag from event to first readability. Zero is a claim, not a default.
+    availability_lag: "P1D"
+    revision: "none"
+    basis: "measured"            # measured | documented | stated_by_owner | assumed
+    basis_note: "Compared load timestamps against event timestamps over 90 days."
+
+  - name: "feature_b"
+    event_time_column: "period_end"
+    available_time_column: "published_ts"
+    availability_lag: "P15D"
+    revision: "restated"
+    revision_rule: "Use the first published value; ignore later restatements."
+    basis: "assumed"
+    basis_note: "Publication lag not yet confirmed with the source owner."
+
+open_questions:
+  - "Confirm the publication lag for feature_b before the G2 gate."

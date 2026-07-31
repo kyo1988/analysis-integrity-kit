@@ -1,0 +1,45 @@
+# Split declaration and consumption record. See spec/02-split-declaration.md.
+# Neutral placeholder values only. Replace every field before use.
+
+split_version: "1"
+declared_on: "2026-01-01"
+declared_by: "analyst"
+dataset: "example_dataset"
+
+rolling_origin:
+  horizon: "P28D"                # scored window after each origin
+  origin_spacing: "P7D"
+  gap: "P1D"                     # between end of training and start of scoring
+  metric: "see gate G6 report"   # defined once, applied identically everywhere
+
+periods:
+  - role: "discovery"            # unlimited looks, never reported as performance
+    start: "2024-01-01"
+    end: "2024-09-30"
+
+  - role: "validation"           # model comparison and tuning, looks counted
+    start: "2024-10-01"
+    end: "2025-03-31"
+
+  - role: "confirmation"         # finalists scored once each
+    start: "2025-04-01"
+    end: "2025-06-30"
+    max_models: 2                # declared before confirmation runs
+
+  - role: "holdout"              # untouched until delivery, one evaluation
+    start: "2025-07-01"
+    end: "2025-09-30"
+
+# Append-only. Never remove an entry, including for discarded results.
+consumption:
+  - period: "validation"
+    date: "2026-01-20"
+    ran: "baseline and three candidate configurations"
+    decided: "Two configurations carried forward."
+
+  - period: "confirmation"
+    date: "2026-02-10"
+    ran: "two finalists, one scoring pass each"
+    decided: "Selected the simpler of the two; difference within noise."
+
+role_changes: []                 # roles may be downgraded only, with a reason

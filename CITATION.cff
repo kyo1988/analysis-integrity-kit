@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+title: "analysis-integrity-kit"
+message: "If you use this software or specification, please cite it."
+type: software
+authors:
+  - given-names: Kyoichiro
+    family-names: Harada
+    affiliation: "Independent Researcher"
+version: "0.1.0"
+date-released: "2026-07-31"
+license: MIT
+repository-code: "https://github.com/kyo1988/analysis-integrity-kit"
+abstract: >-
+  Executable checks for analysis defects that run to completion and return
+  plausible values, together with a governance specification for contracted
+  data science work. The checks are derived from a documented taxonomy of
+  implementation failure modes observed in an audit of the author's own
+  published analysis.
+keywords:
+  - research integrity
+  - reproducibility
+  - data quality
+  - LLM-assisted analysis
