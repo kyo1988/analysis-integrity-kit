@@ -58,6 +58,34 @@ def test_seeded_metric_that_uses_the_fit_passes():
     assert_evaluation_uses_fit([1.0, 2.0], metric)
 
 
+def test_round_off_between_identical_runs_passes():
+    calls = iter([0.0, 1e-13, -2e-13])  # a threaded sum can differ in the last digits
+    assert_evaluation_uses_fit([1.0, 2.0], lambda params: float(np.sum(params)) + next(calls))
+
+
+def test_noise_comparable_to_the_response_raises():
+    calls = iter([0.0, 0.0, 1e-4])  # the default step moves this metric by 5e-3
+    with pytest.raises(EvaluationDetachedError, match="not reproducible"):
+        assert_evaluation_uses_fit([1.0, 2.0], lambda params: float(np.sum(params)) + next(calls))
+
+
+def test_one_tolerance_per_row_is_accepted():
+    low, point, high = [0.0, 0.0], [-0.1, 1.0], [1.0, 1.0]
+    assert_interval_contains_point(low=low, point=point, high=high, tol=np.array([0.2, 0.0]))
+    with pytest.raises(IntervalConsistencyError):
+        assert_interval_contains_point(low=low, point=point, high=high, tol=np.array([0.0, 0.2]))
+    with pytest.raises(IntervalConsistencyError, match="tol"):
+        assert_interval_contains_point(low=low, point=point, high=high, tol=np.array([0.2, np.nan]))
+
+
+def test_compact_date_strings_are_read_as_dates():
+    assert_temporal_order(["20231231"], ["2024-01-01"])
+    with pytest.raises(TemporalOrderError):  # both used to wrap into arbitrary years
+        assert_temporal_order(["20261231"], ["2024-01-01"])
+    with pytest.raises(TemporalOrderError, match="could not be read"):
+        assert_temporal_order(["202312"], ["2024-01-01"])
+
+
 def test_missing_pair_does_not_hide_a_mirror_copy():
     copied = np.array([[1, 0.3, np.nan], [0.3, 1, 0.2], [np.nan, 0.2, 1]])
     with pytest.raises(MirrorCopyError):

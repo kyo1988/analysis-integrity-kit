@@ -111,12 +111,26 @@ def _parse_dates(arr: np.ndarray) -> np.ndarray:
     numpy wraps around silently when a date does not fit: 9999-12-31, a common
     open-end sentinel, becomes a date in 1816 at nanosecond resolution.
     """
+    arr = np.array([_dashed(v) for v in arr.ravel()], dtype=object).reshape(arr.shape)
+    if arr.size and np.any(np.abs(_years(arr.astype("datetime64[D]"))) > 9999):
+        raise ValueError("a year beyond 9999 is a misread number, not a date")
     micro = arr.astype("datetime64[us]")
     return arr.astype("datetime64[ns]") if _fits_nanoseconds(micro) else micro
 
 
+def _dashed(value: Any) -> Any:
+    """Read "20240131" as 2024-01-31. numpy takes it for the year 20240131."""
+    if isinstance(value, str) and len(value) == 8 and value.isascii() and value.isdigit():
+        return f"{value[:4]}-{value[4:6]}-{value[6:]}"
+    return value
+
+
+def _years(arr: np.ndarray) -> np.ndarray:
+    return arr[~np.isnat(arr)].astype("datetime64[Y]").astype(int) + 1970
+
+
 def _fits_nanoseconds(arr: np.ndarray) -> bool:
-    years = arr[~np.isnat(arr)].astype("datetime64[Y]").astype(int) + 1970
+    years = _years(arr)
     return bool(np.all((years > 1677) & (years < 2262)))
 
 

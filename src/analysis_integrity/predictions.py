@@ -11,6 +11,9 @@ from .exceptions import DegeneratePredictionError, EvaluationDetachedError
 
 __all__ = ["assert_predictions_vary", "assert_evaluation_uses_fit"]
 
+# How many times larger than its own noise a metric's response must be.
+_RESPONSE_TO_NOISE = 1000.0
+
 
 def assert_predictions_vary(
     y_pred: Any,
@@ -98,16 +101,17 @@ def assert_evaluation_uses_fit(
         perturb: Either a relative step size applied to a numeric
             ``fit_result``, or a callable returning a perturbed fit result.
         tol: Absolute change below which the metric counts as unchanged.
-            Also the largest difference allowed between two evaluations of the
-            same fit.
+            Two evaluations of the same fit may differ by up to ``tol``, or by
+            up to a thousandth of the response to the perturbation, so that
+            round-off in a threaded sum does not fail the check.
         name: Label used in the error message.
 
     Raises:
         EvaluationDetachedError: If ``eval_fn`` returns a non-finite or
             non-scalar value, if the metric moves by at most ``tol`` under the
-            perturbation, or if it moves by more than ``tol`` with no
-            perturbation at all. In the last case the change cannot be
-            attributed to the fit; fix the random seed inside ``eval_fn``.
+            perturbation, or if it moves comparably with no perturbation at
+            all. In the last case the change cannot be attributed to the fit;
+            fix the random seed inside ``eval_fn``.
     """
     tol = require_tolerance(
         tol, name=name, label="tol", error=EvaluationDetachedError
@@ -135,11 +139,12 @@ def assert_evaluation_uses_fit(
 
     repeated = _as_metric(eval_fn(fit_result), name=name, label="repeated")
     drift = abs(repeated - baseline)
-    if drift > tol:
+    allowed = max(tol, delta / _RESPONSE_TO_NOISE)
+    if drift > allowed:
         raise EvaluationDetachedError(
             f"{name}: metric is not reproducible for an unchanged fit, so its "
             f"response to the perturbation proves nothing. Expected |change| <= "
-            f"{tol:.3g} between two identical evaluations, observed {drift:.6g} "
+            f"{allowed:.3g} between two identical evaluations, observed {drift:.6g} "
             f"(first {baseline:.6g}, repeated {repeated:.6g}). Fix the random "
             f"seed inside eval_fn, or raise tol above the noise"
         )

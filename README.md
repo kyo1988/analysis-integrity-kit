@@ -25,7 +25,7 @@ temporal order, outcome-derived grouping, configuration schema drift, mirrored
 matrices, declared value ranges, and negative controls that cannot fail.
 
 A check that cannot decide raises. Missing dates, empty input, undefined bounds and
-metrics that change between identical runs are reported, not passed.
+metrics whose noise rivals their response to the fit are reported, not passed.
 
 ## Why this exists
 
