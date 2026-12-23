@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from numbers import Integral
 from typing import Any, Collection, Iterable
 
 from .exceptions import SchemaDriftError
@@ -38,9 +39,18 @@ def assert_processed_categories(
 
     Raises:
         SchemaDriftError: If the counts differ, or — when both arguments are
-            collections — if the sets differ.
+            collections — if the sets differ. Also if either argument is a bare
+            string, which would otherwise be read as a set of characters.
     """
-    if isinstance(processed, int) or isinstance(expected, int):
+    for label, value in (("processed", processed), ("expected", expected)):
+        if isinstance(value, (str, bytes)):
+            raise SchemaDriftError(
+                f"{name}: {label} must be a count or a collection, "
+                f"got the single value {value!r}. Wrap it in a list if one "
+                f"category is intended"
+            )
+
+    if isinstance(processed, Integral) or isinstance(expected, Integral):
         n_processed = _count(processed, name=name, label="processed")
         n_expected = _count(expected, name=name, label="expected")
         if n_processed != n_expected:
@@ -66,10 +76,10 @@ def assert_processed_categories(
 def _count(value: int | Collection[Any], *, name: str, label: str) -> int:
     if isinstance(value, bool):
         raise SchemaDriftError(f"{name}: {label} must be a count or a collection, got a bool")
-    if isinstance(value, int):
+    if isinstance(value, Integral):
         if value < 0:
             raise SchemaDriftError(f"{name}: {label} count is negative ({value})")
-        return value
+        return int(value)
     if isinstance(value, Iterable):
         return len(set(value))
     raise SchemaDriftError(

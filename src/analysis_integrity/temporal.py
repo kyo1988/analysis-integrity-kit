@@ -42,12 +42,15 @@ def assert_temporal_order(
         name: Label used in the error message.
 
     Raises:
-        TemporalOrderError: If the two inputs are not broadcastable, or if any
-            row violates the required ordering.
+        TemporalOrderError: If the two inputs are not broadcastable, if there
+            are no rows to compare, if any date is missing, or if any row
+            violates the required ordering. A missing date is never evidence
+            of correct order: drop such rows explicitly before the check.
     """
     pred = _as_ordered(predictor_dates, name=name, label="predictor_dates")
     targ = _as_ordered(target_dates, name=name, label="target_dates")
 
+    pred, targ = _same_unit(pred, targ, name=name)
     try:
         pred, targ = np.broadcast_arrays(pred, targ)
     except ValueError as exc:  # pragma: no cover - shape error text varies
@@ -55,6 +58,9 @@ def assert_temporal_order(
             f"{name}: predictor_dates and target_dates are not broadcastable "
             f"(shapes {np.shape(predictor_dates)}, {np.shape(target_dates)})"
         ) from exc
+
+    if pred.size == 0:
+        raise TemporalOrderError(f"{name}: no rows to compare")
 
     bad = pred >= targ if strict else pred > targ
     if np.any(bad):
@@ -70,16 +76,60 @@ def assert_temporal_order(
 
 
 def _as_ordered(values: Any, *, name: str, label: str) -> np.ndarray:
-    """Coerce datetime-like or numeric input to a comparable numpy array."""
+    """Coerce datetime-like or numeric input to a comparable numpy array.
+
+    Missing entries are rejected here because every comparison with NaT or NaN
+    is false, which would read as "not out of order".
+    """
     arr = np.asarray(values)
     if np.issubdtype(arr.dtype, np.datetime64):
-        return arr
-    if np.issubdtype(arr.dtype, np.number):
-        return arr.astype(float)
-    try:
-        return arr.astype("datetime64[ns]")
-    except (TypeError, ValueError) as exc:
+        ordered = arr
+    elif np.issubdtype(arr.dtype, np.number):
+        ordered = arr.astype(float)
+    else:
+        try:
+            ordered = _parse_dates(arr)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise TemporalOrderError(
+                f"{name}: {label} could not be read as dates or numbers "
+                f"(dtype {arr.dtype})"
+            ) from exc
+
+    missing = np.isnat(ordered) if ordered.dtype.kind == "M" else np.isnan(ordered)
+    if np.any(missing):
         raise TemporalOrderError(
-            f"{name}: {label} could not be read as dates or numbers "
-            f"(dtype {arr.dtype})"
-        ) from exc
+            f"{name}: {label} has {int(np.count_nonzero(missing))} missing "
+            f"value(s) in {ordered.size}, first at index {int(np.argmax(missing))}. "
+            f"Order cannot be established for a missing date"
+        )
+    return ordered
+
+
+def _parse_dates(arr: np.ndarray) -> np.ndarray:
+    """Parse to nanoseconds, or to microseconds for dates outside 1677-2262.
+
+    numpy wraps around silently when a date does not fit: 9999-12-31, a common
+    open-end sentinel, becomes a date in 1816 at nanosecond resolution.
+    """
+    micro = arr.astype("datetime64[us]")
+    return arr.astype("datetime64[ns]") if _fits_nanoseconds(micro) else micro
+
+
+def _fits_nanoseconds(arr: np.ndarray) -> bool:
+    years = arr[~np.isnat(arr)].astype("datetime64[Y]").astype(int) + 1970
+    return bool(np.all((years > 1677) & (years < 2262)))
+
+
+def _same_unit(
+    a: np.ndarray, b: np.ndarray, *, name: str
+) -> tuple[np.ndarray, np.ndarray]:
+    """Bring two arrays to one unit in which neither of them overflows."""
+    if (a.dtype.kind == "M") != (b.dtype.kind == "M"):
+        raise TemporalOrderError(
+            f"{name}: cannot compare dates with plain numbers "
+            f"(dtypes {a.dtype} and {b.dtype})"
+        )
+    if a.dtype == b.dtype:
+        return a, b
+    unit = "ns" if _fits_nanoseconds(a) and _fits_nanoseconds(b) else "us"
+    return a.astype(f"datetime64[{unit}]"), b.astype(f"datetime64[{unit}]")

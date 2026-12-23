@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from typing import Any, Sequence
 
-from .exceptions import GroupingLeakageError
-from .temporal import _as_ordered
+import numpy as np
+
+from .exceptions import GroupingLeakageError, TemporalOrderError
+from .temporal import _as_ordered, _same_unit
 
 __all__ = ["assert_grouping_precedes_outcome"]
 
@@ -28,6 +30,9 @@ def assert_grouping_precedes_outcome(
     the construction alone. Such patterns look like findings, which is exactly
     why they attract little scrutiny.
 
+    Both bounds must be stated. Write an open end as an explicit late date such
+    as ``9999-12-31``.
+
     Windows are treated as half-open, so a group window ending at the instant
     the outcome window opens is accepted.
 
@@ -37,11 +42,17 @@ def assert_grouping_precedes_outcome(
         name: Label used in the error message.
 
     Raises:
-        GroupingLeakageError: If either period is malformed or inverted, or if
-            the group window extends into the outcome window.
+        GroupingLeakageError: If either period is malformed, inverted or has a
+            missing bound, or if the group window extends into the outcome window.
     """
-    g_start, g_end = _as_period(group_period, name=name, label="group_period")
-    o_start, o_end = _as_period(outcome_period, name=name, label="outcome_period")
+    group = _as_period(group_period, name=name, label="group_period")
+    outcome = _as_period(outcome_period, name=name, label="outcome_period")
+    try:
+        group, outcome = _same_unit(group, outcome, name=name)
+    except TemporalOrderError as exc:
+        raise GroupingLeakageError(str(exc)) from exc
+    g_start, g_end = group
+    o_start, o_end = outcome
 
     if g_end > o_start:
         raise GroupingLeakageError(
@@ -52,7 +63,7 @@ def assert_grouping_precedes_outcome(
         )
 
 
-def _as_period(period: Sequence[Any], *, name: str, label: str) -> tuple[Any, Any]:
+def _as_period(period: Sequence[Any], *, name: str, label: str) -> np.ndarray:
     values = list(period)
     if len(values) != 2:
         raise GroupingLeakageError(
@@ -69,4 +80,4 @@ def _as_period(period: Sequence[Any], *, name: str, label: str) -> tuple[Any, An
         raise GroupingLeakageError(
             f"{name}: {label} is inverted, start={start} > end={end}"
         )
-    return start, end
+    return arr

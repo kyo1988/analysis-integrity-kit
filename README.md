@@ -24,6 +24,9 @@ Nine checks cover interval consistency, degenerate predictors, weight totals,
 temporal order, outcome-derived grouping, configuration schema drift, mirrored
 matrices, declared value ranges, and negative controls that cannot fail.
 
+A check that cannot decide raises. Missing dates, empty input, undefined bounds and
+metrics that change between identical runs are reported, not passed.
+
 ## Why this exists
 
 These checks exist because each one would have caught a specific defect in the

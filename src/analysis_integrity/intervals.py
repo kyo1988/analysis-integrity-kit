@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 
+from ._args import require_tolerance
 from .exceptions import IntervalConsistencyError
 
 __all__ = ["assert_interval_contains_point"]
@@ -42,9 +43,12 @@ def assert_interval_contains_point(
             Anything larger than round-off should be treated as a defect.
 
     Raises:
-        IntervalConsistencyError: If any bound pair is inverted, if any input
-            is not finite, or if any point estimate falls outside its interval.
+        IntervalConsistencyError: If the input is empty, if any bound pair is
+            inverted, if any input or ``tol`` is not finite, or if any point estimate falls outside its interval.
     """
+    tol = require_tolerance(
+        tol, name=name, label="tol", error=IntervalConsistencyError
+    )
     lo = np.asarray(low, dtype=float)
     hi = np.asarray(high, dtype=float)
     pt = np.asarray(point, dtype=float)
@@ -56,6 +60,9 @@ def assert_interval_contains_point(
             f"{name}: low/high/point are not broadcastable "
             f"(shapes {np.shape(low)}, {np.shape(high)}, {np.shape(point)})"
         ) from exc
+
+    if pt.size == 0:
+        raise IntervalConsistencyError(f"{name}: no intervals to check")
 
     finite = np.isfinite(lo) & np.isfinite(hi) & np.isfinite(pt)
     if not np.all(finite):
