@@ -68,4 +68,4 @@ class RangeViolationError(IntegrityError):
 
 
 class ControlIneffectiveError(IntegrityError):
-    """A negative control passes on deliberately corrupted data (FM-09)."""
+    """A negative control does not separate clean data from corrupted data (FM-09)."""
