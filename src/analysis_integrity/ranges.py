@@ -41,8 +41,8 @@ def assert_in_range(
         name: Label used in the error message.
 
     Raises:
-        RangeViolationError: If the input is empty, if bounds are inverted, if
-            any value is non-finite, or if any value leaves the range.
+        RangeViolationError: If the input is empty, if bounds are inverted or
+            NaN, if any value is non-finite, or if any value leaves the range.
     """
     arr = np.asarray(values, dtype=float)
     flat = arr.ravel()
@@ -52,6 +52,10 @@ def assert_in_range(
 
     lo = float(low)
     hi = float(high)
+    if np.isnan(lo) or np.isnan(hi):
+        raise RangeViolationError(
+            f"{name}: declared range is undefined, low={lo!r}, high={hi!r}"
+        )
     if lo > hi:
         raise RangeViolationError(
             f"{name}: declared range is inverted, low={lo:.6g} > high={hi:.6g}"

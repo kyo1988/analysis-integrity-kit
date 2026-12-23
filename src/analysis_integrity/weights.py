@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 
+from ._args import require_tolerance
 from .exceptions import WeightTotalError
 
 __all__ = ["assert_weight_total"]
@@ -42,9 +43,10 @@ def assert_weight_total(
 
     Raises:
         WeightTotalError: If the vector is empty, contains non-finite or
-            negative weights, or if the sum differs from ``expected_total`` by
+            negative weights, if ``expected_total`` is not finite, or if the sum differs from ``expected_total`` by
             more than ``tol``.
     """
+    tol = require_tolerance(tol, name=name, label="tol", error=WeightTotalError)
     arr = np.asarray(weights, dtype=float).ravel()
 
     if arr.size == 0:
@@ -65,6 +67,11 @@ def assert_weight_total(
 
     observed = float(arr.sum())
     expected = float(expected_total)
+    if not np.isfinite(expected):
+        raise WeightTotalError(
+            f"{name}: expected_total is not finite ({expected!r}), "
+            f"so there is nothing to reconcile against"
+        )
     diff = abs(observed - expected)
     if diff > tol:
         ratio = observed / expected if expected != 0 else float("nan")

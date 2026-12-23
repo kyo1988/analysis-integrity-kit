@@ -6,6 +6,7 @@ from typing import Any, Callable
 
 import numpy as np
 
+from ._args import require_tolerance
 from .exceptions import DegeneratePredictionError, EvaluationDetachedError
 
 __all__ = ["assert_predictions_vary", "assert_evaluation_uses_fit"]
@@ -30,13 +31,19 @@ def assert_predictions_vary(
 
     Args:
         y_pred: Prediction vector. Scalar input is always a failure.
-        min_std: Minimum acceptable standard deviation.
+        min_std: Minimum acceptable standard deviation. Round-off is accounted
+            for separately: the computed standard deviation of a constant
+            vector is not exactly zero, and it grows with the constant.
         name: Label used in the error message.
 
     Raises:
         DegeneratePredictionError: If the vector is empty, contains non-finite
-            values, or has a standard deviation at or below ``min_std``.
+            values, or has a standard deviation at or below ``min_std`` or
+            below what floating-point round-off alone produces at that scale.
     """
+    min_std = require_tolerance(
+        min_std, name=name, label="min_std", error=DegeneratePredictionError
+    )
     arr = np.asarray(y_pred, dtype=float).ravel()
 
     if arr.size == 0:
@@ -54,11 +61,15 @@ def assert_predictions_vary(
             f"(observed value {float(arr[0]):.6g})"
         )
 
+    # np.std of n copies of 123456789.1 is about 3e-08, not 0, so an absolute
+    # threshold alone accepts constant predictions in large units.
+    round_off = 4.0 * float(np.finfo(float).eps) * float(np.max(np.abs(arr)))
+    threshold = max(min_std, round_off)
     observed = float(np.std(arr))
-    if observed <= min_std:
+    if observed <= threshold or arr.min() == arr.max():
         raise DegeneratePredictionError(
             f"{name}: prediction vector is effectively constant. "
-            f"Expected std > {min_std:.3g}, observed {observed:.6g} "
+            f"Expected std > {threshold:.3g}, observed {observed:.6g} "
             f"over {arr.size} predictions (constant value ~{float(arr[0]):.6g})"
         )
 
@@ -87,13 +98,20 @@ def assert_evaluation_uses_fit(
         perturb: Either a relative step size applied to a numeric
             ``fit_result``, or a callable returning a perturbed fit result.
         tol: Absolute change below which the metric counts as unchanged.
+            Also the largest difference allowed between two evaluations of the
+            same fit.
         name: Label used in the error message.
 
     Raises:
         EvaluationDetachedError: If ``eval_fn`` returns a non-finite or
-            non-scalar value, or if the metric moves by at most ``tol`` under
-            the perturbation.
+            non-scalar value, if the metric moves by at most ``tol`` under the
+            perturbation, or if it moves by more than ``tol`` with no
+            perturbation at all. In the last case the change cannot be
+            attributed to the fit; fix the random seed inside ``eval_fn``.
     """
+    tol = require_tolerance(
+        tol, name=name, label="tol", error=EvaluationDetachedError
+    )
     if callable(perturb):
         perturbed = perturb(fit_result)
     else:
@@ -113,6 +131,17 @@ def assert_evaluation_uses_fit(
             f"{name}: metric is insensitive to the fitted parameters. "
             f"Expected |change| > {tol:.3g} under perturbation {perturb!r}, "
             f"observed {delta:.6g} (baseline {baseline:.6g}, perturbed {moved:.6g})"
+        )
+
+    repeated = _as_metric(eval_fn(fit_result), name=name, label="repeated")
+    drift = abs(repeated - baseline)
+    if drift > tol:
+        raise EvaluationDetachedError(
+            f"{name}: metric is not reproducible for an unchanged fit, so its "
+            f"response to the perturbation proves nothing. Expected |change| <= "
+            f"{tol:.3g} between two identical evaluations, observed {drift:.6g} "
+            f"(first {baseline:.6g}, repeated {repeated:.6g}). Fix the random "
+            f"seed inside eval_fn, or raise tol above the noise"
         )
 
 
