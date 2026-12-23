@@ -45,11 +45,35 @@ def test_control_invalidated_upstream_raises():
 
 
 def test_any_raised_exception_type_counts_as_failing():
-    def raising_control(_frame: dict) -> None:
-        raise ValueError("gate exceeded on corrupted data")
+    def raising_control(frame: dict) -> None:
+        if len(set(frame["week"])) <= 1:
+            raise ValueError("gate exceeded on corrupted data")
 
     assert_control_fails_on_corrupted(
         raising_control, _clean_frame(), _collapse_to_one_row_per_pair
+    )
+
+
+def test_a_control_that_raises_on_every_input_raises():
+    # It fails on the corrupted data, but it would have failed on anything.
+    def control_that_cannot_pass(_frame: dict) -> None:
+        raise KeyError("weeks")
+
+    with pytest.raises(ControlIneffectiveError, match="clean data") as exc:
+        assert_control_fails_on_corrupted(
+            control_that_cannot_pass, _clean_frame(), _collapse_to_one_row_per_pair
+        )
+    assert "KeyError" in str(exc.value)
+    assert isinstance(exc.value.__cause__, KeyError)
+
+
+def test_the_clean_data_is_judged_before_the_corruption_can_modify_it():
+    def corrupt_in_place(frame: dict) -> dict:
+        frame["week"] = [1] * len(frame["week"])
+        return dict(frame)
+
+    assert_control_fails_on_corrupted(
+        _assert_weekly_variation, _clean_frame(), corrupt_in_place
     )
 
 

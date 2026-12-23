@@ -327,13 +327,16 @@ supplies a guarantee that does not exist.
 
 - Applied to data known to violate it, does the control fail? This is the
   essential test.
+- Applied to clean data, does the control pass? A control that raises on every
+  input also "fails on corrupted data".
 - At the point of application, does the shuffled variable still carry variation?
   Shuffling a constant column is meaningless.
 - At which pipeline stage is the control applied?
 - What fraction of control runs pass? A rate of 100% is a warning.
 
 **Guard.** Adopt no negative control until it has been shown to fail on
-deliberately corrupted data. A control that only passes is not a control.
+deliberately corrupted data and to pass on clean data. A control that only
+passes is not a control, and neither is one that only fails.
 
 **Check.** [`assert_control_fails_on_corrupted`](../src/analysis_integrity/controls.py)
 

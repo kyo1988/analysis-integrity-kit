@@ -1,4 +1,4 @@
-"""FM-09 — a negative control that cannot fail."""
+"""FM-09 — a negative control that cannot tell clean data from corrupted data."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ def assert_control_fails_on_corrupted(
     *,
     name: str = "negative control",
 ) -> None:
-    """Assert that a negative control fails on deliberately corrupted data.
+    """Assert that a negative control passes on clean data and fails on corrupted data.
 
     Failure mode: **FM-09, a control invalidated upstream.** The control runs,
     passes and is logged as passing, but the structure that would make it
@@ -30,9 +30,9 @@ def assert_control_fails_on_corrupted(
     against its gate on every run.
 
     A control is admissible only once it has been shown to fail on data that is
-    known to be broken. This function performs exactly that demonstration; it
-    does not check that the control passes on clean data, which is a separate
-    property worth asserting alongside it.
+    known to be broken and to pass on data that is not. Both halves are checked
+    here, because a control that raises on every input also "fails on corrupted
+    data" while saying nothing about the corruption.
 
     ``control_fn`` follows the assertion style used throughout this package: it
     raises when the control does not hold and returns normally when it holds. A
@@ -40,16 +40,30 @@ def assert_control_fails_on_corrupted(
 
     Args:
         control_fn: The control to audit. Receives a dataset and raises when
-            the control does not hold.
-        data: A clean dataset the control is normally applied to.
+            the control does not hold. It is called twice, on ``data`` and then
+            on the corrupted version, so it must not modify its input. Fix the
+            seed of a control that draws random numbers, so that chance alone
+            cannot fail it on clean data.
+        data: A clean dataset on which the control is expected to hold.
         corrupt_fn: Function producing a version of ``data`` in which the
             control is known to be violated.
         name: Label used in the error message.
 
     Raises:
-        ControlIneffectiveError: If ``corrupt_fn`` returns the identical object
-            it was given, or if ``control_fn`` passes on the corrupted data.
+        ControlIneffectiveError: If ``control_fn`` raises on the clean data, if
+            ``corrupt_fn`` returns the identical object it was given, or if
+            ``control_fn`` passes on the corrupted data.
     """
+    # Before corrupt_fn, which might modify the data it is given.
+    try:
+        control_fn(data)
+    except Exception as exc:
+        raise ControlIneffectiveError(
+            f"{name}: control raised on the clean data it is expected to pass "
+            f"({type(exc).__name__}: {exc}). Raising on corrupted data then "
+            f"shows nothing about the corruption"
+        ) from exc
+
     corrupted = corrupt_fn(data)
 
     if corrupted is data:
